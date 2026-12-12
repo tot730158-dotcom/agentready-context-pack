@@ -1,0 +1,101 @@
+# AgentReady Context Pack — Forge manifest.
+# app.id is a PLACEHOLDER: run `forge register` after `forge login` to replace
+# it with the real app id (see README). Do not deploy with the placeholder.
+modules:
+  macro:
+    - key: agentready-macro
+      resource: main
+      render: native
+      resolver:
+        function: resolver
+      title: AgentReady Context Pack
+      description: Audit this space for AI-agent readiness and generate llms.txt + a context pack.
+  jira:issuePanel:
+    - key: agentready-issue-panel
+      resource: main
+      render: native
+      resolver:
+        function: resolver
+      title: AgentReady
+      icon: resource:icons;icon.svg
+  rovo:agent:
+    - key: agentready-agent
+      name: AgentReady Assistant
+      description: Audits Confluence spaces and Jira projects for AI-agent readiness and generates context packs.
+      prompt: >
+        You are AgentReady Assistant. You help software teams make their
+        Confluence pages and Jira issues ready to hand to AI agents. Use the
+        audit-space and audit-project actions to get deterministic scores,
+        stale pages and missing summaries; never invent scores. Explain each
+        gap by why it matters to an agent, offer the generated llms.txt and
+        context pack, and warn before acting on stale content.
+      conversationStarters:
+        - Audit this Confluence space for agent readiness
+        - Which pages are stale or missing summaries?
+        - Generate an llms.txt and context pack for this project
+      actions:
+        - audit-space
+        - audit-project
+        - generate-context-pack
+  action:
+    - key: audit-space
+      function: auditSpaceAction
+      actionVerb: GET
+      description: Audit a Confluence space (by space key) for agent readiness - score, stale pages, missing summaries, heading problems.
+      inputs:
+        spaceKey:
+          title: Space key
+          type: string
+          required: true
+          description: Confluence space key, e.g. ENG
+    - key: audit-project
+      function: auditProjectAction
+      actionVerb: GET
+      description: Audit a Jira project (by project key) for agent readiness of its recent issues.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: Jira project key, e.g. ENG
+    - key: generate-context-pack
+      function: genContextPack
+      actionVerb: GET
+      description: Generate llms.txt plus a Markdown agent context pack for a Confluence space key or Jira project key.
+      inputs:
+        spaceKey:
+          title: Space key
+          type: string
+          required: false
+          description: Confluence space key (provide this or projectKey)
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: Jira project key (provide this or spaceKey)
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: auditSpaceAction
+      handler: index.auditSpaceAction
+    - key: auditProjectAction
+      handler: index.auditProjectAction
+    - key: genContextPack
+      handler: index.generateContextPackAction
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+  - key: icons
+    path: icons
+permissions:
+  scopes:
+    - read:confluence-content.all
+    - search:confluence
+    - read:page:confluence
+    - read:label:confluence
+    - read:confluence-space.summary
+    - read:jira-work
+app:
+  runtime:
+    name: nodejs24.x
+  id: ari:cloud:ecosystem::app/0ac57e76-08ca-4178-8382-f75f31b64a09
