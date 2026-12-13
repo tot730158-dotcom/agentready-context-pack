@@ -1,5 +1,6 @@
 // Forge backend: resolvers (UI Kit) + Rovo action handlers.
-// Read-only: fetches as the viewing user, audits with pure logic, writes nothing.
+// Read-only: Confluence/Jira fetches use api.asUser() (viewing-user permissions),
+// audits with pure logic, writes nothing.
 import Resolver from "@forge/resolver";
 import api, { route } from "@forge/api";
 import { auditItems, auditItem, generateContextPack, generateLlmsTxt,
@@ -7,13 +8,13 @@ import { auditItems, auditItem, generateContextPack, generateLlmsTxt,
 
 async function confluenceItems(spaceKey, limit = 50, spaceId) {
   if (spaceId) {
-    const res = await api.asApp().requestConfluence(
+    const res = await api.asUser().requestConfluence(
       route`/wiki/api/v2/pages?space-id=${spaceId}&limit=${limit}&body-format=storage&include-labels=true`);
     if (!res.ok) throw new Error(`Confluence pages failed: ${res.status} ${(await res.text()).slice(0,300)}`);
     const data = await res.json();
     const pages = data.results || [];
     await Promise.all(pages.map(async p => {
-      try { const lr = await api.asApp().requestConfluence(route`/wiki/api/v2/pages/${p.id}/labels`);
+      try { const lr = await api.asUser().requestConfluence(route`/wiki/api/v2/pages/${p.id}/labels`);
         if (lr.ok) { const ld = await lr.json(); p._labels = (ld.results || []).map(l => l.name); } } catch {}
     }));
     return pages.map(p => {
@@ -23,8 +24,9 @@ async function confluenceItems(spaceKey, limit = 50, spaceId) {
         updatedAt: p.version?.createdAt || null, labels: p._labels || [] };
     });
   }
-  const cql = encodeURIComponent(`type = page ORDER BY lastmodified DESC`);
-  const res = await api.asApp().requestConfluence(
+  const spaceFilter = spaceKey ? ` AND space.key = "${String(spaceKey).replace(/"/g, "")}"` : "";
+  const cql = encodeURIComponent(`type = page${spaceFilter} ORDER BY lastmodified DESC`);
+  const res = await api.asUser().requestConfluence(
     route`/wiki/rest/api/content/search?cql=${cql}&limit=${limit}&expand=body.storage,version,metadata.labels`);
   if (!res.ok) throw new Error(`Confluence search failed: ${res.status} ${(await res.text()).slice(0,300)}`);
   const data = await res.json();
